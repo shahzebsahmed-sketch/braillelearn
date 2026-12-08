@@ -1916,7 +1916,7 @@ function showView_alphabet(){
   }
 }
 
-function isMember(){return S.member===true;}
+function isMember(){return window.serverPaid===true;}
 
 // ═══════════════════════════════════════
 // 3-DAY FULL-ACCESS TRIAL
@@ -3049,38 +3049,50 @@ updateHomepageCTAs();
 // PWA — Service Worker + Install Prompt
 // ═══════════════════════════════════════
 // ═══════════════════════════════════════
-// AUTO UNLOCK — detects Stripe redirect
-// IMPORTANT: This checks for a private confirmation token, not just
-// ?unlocked=true, because that alone let anyone type the URL and get
-// free access with no payment. Set your Stripe Payment Link's "after
-// payment" redirect to:
-// https://braillelearn.co.uk/?bl_confirm=g1_7r9jkU363PWxGyMzNUaRbBWs
-// This is still NOT true payment verification (a determined person
-// could still find this token by viewing page source) — real
-// verification requires a server-side Stripe webhook, which is the
-// planned fix as part of the accounts/login project.
+// PAYMENT — access is decided by the SERVER.
+// The Stripe webhook writes users/{uid}.paid = true; the site only reads it.
+// Each Stripe link is tagged with the signed-in user's id so the payment
+// can be matched to their account.
+// Payment Link "after payment" redirect should be: https://braillelearn.co.uk/?bl_paid=1
 // ═══════════════════════════════════════
-const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
-(function checkStripeReturn(){
-  const params=new URLSearchParams(window.location.search);
-  if(params.get('bl_confirm')===BL_CONFIRM_TOKEN){
-    S.member=true;svS();
-    trackEvent('purchase_confirmed', {value:14.99, currency:'GBP'});
-    // clean URL
-    window.history.replaceState({},'',window.location.pathname);
-    // show welcome
-    setTimeout(()=>{
-      document.querySelectorAll('.pg').forEach(p=>{p.classList.remove('on');p.style.display='none';});
-      const app=document.getElementById('pg-app');
-      app.style.display='block';app.classList.add('on');
-      showView('dashboard');
-      setTimeout(()=>{
-        alert('🎉 Welcome to BrailleLearn! Your full access is now active — full access unlocked!');
-        spk('Welcome! Your full access is now active. Enjoy full access to BrailleLearn!');
-      },500);
-    },300);
+function payUrl(base){
+  try{
+    const override=localStorage.getItem('bl_stripe_override'); // owner-only test link
+    const u=new URL(override||base);
+    if(window.currentUser){
+      u.searchParams.set('client_reference_id',window.currentUser.uid);
+      if(window.currentUser.email)u.searchParams.set('prefilled_email',window.currentUser.email);
+    }
+    return u.toString();
+  }catch(e){return base;}
+}
+document.addEventListener('click',function(e){
+  const a=e.target.closest&&e.target.closest('a[href^="https://buy.stripe.com/"]');
+  if(!a)return;
+  if(!window.currentUser){
+    e.preventDefault();
+    trackEvent('pay_needs_signin');
+    goApp('dashboard');
+    const info=document.getElementById('gate-auth-info');
+    if(info){info.textContent='Please sign in first so we can unlock your account as soon as you pay.';info.style.display='block';}
+    return;
   }
+  if(!a.dataset.base)a.dataset.base=a.href;
+  a.href=payUrl(a.dataset.base);
+},true);
+(function(){
+  const p=new URLSearchParams(location.search);
+  if(p.get('bl_paid')==='1'){sessionStorage.setItem('bl_just_paid','1');history.replaceState({},'',location.pathname);}
 })();
+window.onServerPaid=function(paid){
+  if(typeof rDash==='function')rDash();
+  if(typeof updateHomepageCTAs==='function')updateHomepageCTAs();
+  if(paid&&sessionStorage.getItem('bl_just_paid')){
+    sessionStorage.removeItem('bl_just_paid');
+    trackEvent('purchase_confirmed',{value:14.99,currency:'GBP'});
+    alert('🎉 Payment received — your full access is now active. Thank you!');
+  }
+};
 </script>
 
 <!-- ═══════════════════════════════════════
@@ -3098,7 +3110,7 @@ const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
     createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp
+    getFirestore, collection, addDoc, getDocs, query, orderBy, limit, serverTimestamp, doc, onSnapshot
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -3191,6 +3203,7 @@ const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
     });
   };
 
+  let unsubPaid = null;
   let authInitialized = false; // tracks whether we've seen Firebase's first (session-restore) callback yet
 
   onAuthStateChanged(auth, (user) => {
@@ -3201,6 +3214,16 @@ const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
     // massively inflating the count relative to real sign-ins.
     const isFreshSignIn = authInitialized && user && !window.currentUser;
     window.currentUser = user;
+    if(unsubPaid){unsubPaid();unsubPaid=null;}
+    if(user){
+      unsubPaid = onSnapshot(doc(db,'users',user.uid), snap=>{
+        window.serverPaid = !!(snap.exists() && snap.data().paid===true);
+        if(window.onServerPaid) window.onServerPaid(window.serverPaid);
+      }, err=>console.error('paid listener',err));
+    } else {
+      window.serverPaid = false;
+      if(window.onServerPaid) window.onServerPaid(false);
+    }
     if(typeof updateAuthUI === 'function') updateAuthUI(user);
     if(user){
       if(isFreshSignIn && typeof trackEvent === 'function') trackEvent('login', {method:'google'});
