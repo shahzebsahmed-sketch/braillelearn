@@ -1161,7 +1161,7 @@ body{font-family:var(--ff);background:var(--bg);color:var(--t1);min-height:100vh
           <div class="tp" style="display:flex;flex-direction:column;align-items:center;gap:16px">
             <div style="align-self:flex-start">
               <div class="tp-lbl">Tap the raised dots</div>
-              <p style="font-size:13px;color:var(--t2);margin-top:4px;line-height:1.6">Look at your son's Braille cell. Tap each dot that is raised, then press <b style="color:var(--t1)">Add Letter</b>.</p>
+              <p style="font-size:13px;color:var(--t2);margin-top:4px;line-height:1.6">Look at the Braille cell. Tap each dot that is raised, then press <b style="color:var(--t1)">Add Letter</b>.</p>
             </div>
 
             <!-- Dot reference labels -->
@@ -1328,7 +1328,22 @@ body{font-family:var(--ff);background:var(--bg);color:var(--t1);min-height:100vh
           </div>
           <div style="font-size:15px;font-weight:800;margin-bottom:14px">❓ Common questions</div>
           <div style="display:flex;flex-direction:column;gap:8px">
-            
+            <div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">Is BrailleLearn suitable for children?<span>+</span></div><div class="faq-a">Yes. Lessons are short, with spoken tips, quizzes and games. Younger children learn best with a parent or carer beside them.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">Does it teach Grade 2 (contracted) Braille?<span>+</span></div><div class="faq-a">Not yet. BrailleLearn covers Grade 1 (uncontracted) Braille: the alphabet and numbers.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">How does the free trial work?<span>+</span></div><div class="faq-a">Sign in and everything is unlocked for 3 days, no card needed. After that you can upgrade for £14.99 a year.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">I paid but I'm still locked out. What do I do?<span>+</span></div><div class="faq-a">Email hello.braillelearn@gmail.com from the address you paid with and we'll unlock your access quickly.</div></div><div class="faq-item"><div class="faq-q" onclick="toggleFaq(this)">Does it work with screen readers?<span>+</span></div><div class="faq-a">BrailleLearn is built to work with VoiceOver, TalkBack, JAWS and NVDA. Use the voice button to switch to Screen reader mode. If something is hard to use, please tell us.</div></div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:15px;font-weight:800;margin-bottom:16px">💬 Send feedback</div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px">
+            <label class="inp-lbl">Your name (optional)</label>
+            <input class="inp" id="fb-name" type="text" maxlength="40" placeholder="e.g. Sarah">
+            <label class="inp-lbl">Type</label>
+            <select class="inp" id="fb-type"><option>Question</option><option>Problem</option><option>Idea</option><option>Compliment</option></select>
+            <label class="inp-lbl">Message</label>
+            <textarea class="inp" id="fb-message" style="height:110px;resize:none" placeholder="How can we help?"></textarea>
+            <button class="btn btn-p" style="width:100%" onclick="submitFeedback()">Send feedback</button>
+            <div id="fb-success" style="display:none;margin-top:12px;font-size:13px;color:var(--g)">✓ Your email app should open with your message ready to send. Thank you! 💜</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1347,7 +1362,7 @@ body{font-family:var(--ff);background:var(--bg);color:var(--t1);min-height:100vh
       <div style="font-size:24px;letter-spacing:4px;color:var(--p)" id="share-braille">⠁⠃⠉⠙⠑</div>
       <div style="font-size:12px;color:var(--t3);margin-top:8px">braillelearn.co.uk</div>
     </div>
-    <div id="share-copy-text" style="background:var(--card);border-radius:10px;padding:12px;font-size:13px;color:var(--t2);text-align:left;margin-bottom:14px;line-height:1.6" id="share-text-box"></div>
+    <div style="background:var(--card);border-radius:10px;padding:12px;font-size:13px;color:var(--t2);text-align:left;margin-bottom:14px;line-height:1.6" id="share-text-box"></div>
     <button class="btn btn-p" style="width:100%;margin-bottom:8px" onclick="copyShareText()">📋 Copy to clipboard</button>
     <div style="display:flex;gap:8px">
       <a id="share-twitter" href="#" target="_blank" class="btn btn-o" style="flex:1;font-size:13px;text-decoration:none;text-align:center;padding:10px">𝕏 Twitter</a>
@@ -1459,6 +1474,7 @@ const BR={
   '0':{dots:[2,4,5],sym:'⠚',hint:'Same pattern as letter J',tip:'Zero matches letter J — the hook pattern. Zero is a round loop, J has a hook — both curve back around on the right side.'}
 };
 
+const LETTERS=Object.keys(BR).filter(k=>isNaN(k));
 const STRIPE_LINK='https://buy.stripe.com/7sYcN5eB34cJ3fo5N92wU02';
 const FREE_TRANS_LIMIT=2;
 const FREE_DOTS_LIMIT=2;
@@ -1544,6 +1560,7 @@ function toggleScreenReaderMode(){
 // Lightweight wrapper so every call site doesn't need its own
 // typeof-check. Fails silently if gtag isn't loaded (e.g. ad blockers).
 // ═══════════════════════════════════════
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function trackEvent(name, params){
   try{ if(typeof gtag==='function') gtag('event', name, params||{}); }catch(e){}
 }
@@ -1668,7 +1685,7 @@ function gmGameOver(){
 
 // ── BUBBLE POP ──
 function gmStartBubble(){
-  const allLetters=Object.keys(BR);
+  const allLetters=LETTERS;
   GM.data={target:null};
   document.getElementById('game-container').innerHTML=gmHeader()+`
     <div class="target-letter" id="bubble-target">A</div>
@@ -1679,7 +1696,7 @@ function gmStartBubble(){
   GM.timers.push(spawner);
 }
 function gmBubbleNextTarget(){
-  const allLetters=Object.keys(BR);
+  const allLetters=LETTERS;
   GM.data.target=allLetters[Math.floor(Math.random()*allLetters.length)];
   const el=document.getElementById('bubble-target');
   if(el)el.textContent=GM.data.target.toUpperCase();
@@ -1688,7 +1705,7 @@ function gmBubbleNextTarget(){
 function gmBubbleSpawn(){
   const arena=document.getElementById('bubble-arena');
   if(!arena)return;
-  const allLetters=Object.keys(BR);
+  const allLetters=LETTERS;
   const isCorrect=Math.random()<0.4;
   const letter=isCorrect?GM.data.target:allLetters[Math.floor(Math.random()*allLetters.length)];
   const size=70;
@@ -1728,7 +1745,7 @@ function gmBubbleClick(b){
 
 // ── MEMORY MATCH ──
 function gmStartMemory(){
-  const letters=Object.keys(BR).sort(()=>Math.random()-.5).slice(0,6);
+  const letters=LETTERS.slice().sort(()=>Math.random()-.5).slice(0,6);
   let cards=[];
   letters.forEach(l=>{
     cards.push({letter:l,type:'letter'});
@@ -1806,7 +1823,7 @@ function gmStartSpeed(){
 function gmSpeedNext(){
   if(GM.data.round>=GM.data.maxRounds){ gmClearTimers(); gmGameOver(); return; }
   GM.data.round++;
-  const allLetters=Object.keys(BR);
+  const allLetters=LETTERS;
   const answer=allLetters[Math.floor(Math.random()*allLetters.length)];
   let opts=[answer];
   while(opts.length<4){
@@ -2054,8 +2071,8 @@ function updateAuthUI(user){
     if(!el)return;
     if(user){
       el.innerHTML=`<div class="gsi-user">
-        <img class="gsi-avatar" src="${user.photoURL||''}" alt="" onerror="this.style.display='none'">
-        <span class="gsi-name">${(user.displayName||user.email||'Signed in').split(' ')[0]}</span>
+        <img class="gsi-avatar" src="${esc(user.photoURL||'')}" alt="" onerror="this.style.display='none'">
+        <span class="gsi-name">${esc((user.displayName||user.email||'Signed in').split(' ')[0])}</span>
         <button class="gsi-signout" onclick="signOutUser()">Sign out</button>
       </div>`;
     } else {
@@ -2218,7 +2235,7 @@ function startQuiz(){
   }
   const items=LS.l.l,all=Object.keys(BR);
   QS.q=items.map(k=>{
-    const o=[...all.filter(x=>x!==k).sort(()=>Math.random()-.5).slice(0,3).map(x=>({k:x,dots:BR[x].dots})),{k,dots:BR[k].dots}].sort(()=>Math.random()-.5);
+    const o=[...all.filter(x=>x!==k&&isNaN(x)===isNaN(k)).sort(()=>Math.random()-.5).slice(0,3).map(x=>({k:x,dots:BR[x].dots})),{k,dots:BR[k].dots}].sort(()=>Math.random()-.5);
     return{k,...BR[k],o};
   });
   QS.i=0;QS.sc=0;QS.sel=null;showView('quiz');rQuiz();
@@ -2484,106 +2501,6 @@ function renderTapResult(){
 }
 
 // ═══════════════════════════════════════
-// PHOTO → ENGLISH (AI)
-// ═══════════════════════════════════════
-let photoBase64=null;
-let photoMime=null;
-
-function handlePhoto(event){
-  const file=event.target.files[0];
-  if(!file)return;
-  photoMime=file.type||'image/jpeg';
-  const reader=new FileReader();
-  reader.onload=function(e){
-    photoBase64=e.target.result.split(',')[1];
-    const prev=document.getElementById('photo-preview');
-    const wrap=document.getElementById('photo-preview-wrap');
-    prev.src=e.target.result;
-    prev.style.display='block';
-    wrap.style.display='none';
-    document.getElementById('photo-read-btn').disabled=false;
-    document.getElementById('photo-result-area').innerHTML='<div style="font-size:13px;color:var(--t2)">Photo loaded! Click "Read Braille with AI" to translate.</div>';
-  };
-  reader.readAsDataURL(file);
-}
-
-function clearPhoto(){
-  photoBase64=null;photoMime=null;
-  document.getElementById('photo-file').value='';
-  document.getElementById('photo-preview').style.display='none';
-  document.getElementById('photo-preview-wrap').style.display='flex';
-  document.getElementById('photo-read-btn').disabled=true;
-  document.getElementById('photo-result-area').innerHTML='<div style="font-size:13px;color:var(--t3);line-height:1.7">Upload a photo and click "Read Braille with AI" to get started.</div>';
-}
-
-async function readPhoto(){
-  if(!photoBase64){alert('Please upload a photo first.');return;}
-  const btn=document.getElementById('photo-read-btn');
-  btn.disabled=true;
-  document.getElementById('photo-result-area').innerHTML=`
-    <div class="ai-loading">
-      <div class="ai-spinner"></div>
-      <div>AI is reading the Braille…<br><span style="font-size:12px;color:var(--t3)">This may take a few seconds</span></div>
-    </div>`;
-  try{
-    const response=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json',
-        'x-api-key':'',
-        'anthropic-version':'2023-06-01',
-        'anthropic-dangerous-direct-browser-access':'true'
-      },
-      body:JSON.stringify({
-        model:'claude-opus-4-6',
-        max_tokens:1000,
-        messages:[{
-          role:'user',
-          content:[
-            {type:'image',source:{type:'base64',media_type:photoMime,data:photoBase64}},
-            {type:'text',text:`You are a Braille reading expert helping a parent understand what their blind child has written.
-
-Look at this image carefully and:
-1. If you can see Braille (raised dots), read it and tell me what it says in English
-2. Show the translation clearly
-3. Explain what you saw briefly
-
-If the image is not clear enough or doesn't contain Braille, say so kindly and give tips for a better photo.
-
-Be warm and encouraging — this is a parent trying to connect with their child's learning.`}
-          ]
-        }]
-      })
-    });
-    const data=await response.json();
-    if(data.error){
-      document.getElementById('photo-result-area').innerHTML=`
-        <div style="background:rgba(240,90,106,.08);border:1px solid rgba(240,90,106,.2);border-radius:12px;padding:20px">
-          <div style="font-size:14px;font-weight:700;color:var(--r);margin-bottom:8px">⚠️ AI not connected</div>
-          <div style="font-size:13px;color:var(--t2);line-height:1.7">${data.error.message||'Could not connect to AI. Please try again.'}<br><br>
-          <b>Note:</b> The photo AI feature requires an API key to be configured. Please contact the app developer to set this up.</div>
-        </div>`;
-      btn.disabled=false;return;
-    }
-    const text=data.content.map(c=>c.text||'').join('').replace(/\n/g,'<br>');
-    document.getElementById('photo-result-area').innerHTML=`
-      <div class="photo-result-box">
-        <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--g);margin-bottom:12px">✓ AI Translation</div>
-        <div class="photo-result-text">${text}</div>
-        <div class="photo-result-note">Powered by Claude AI · Results may vary based on image quality</div>
-      </div>`;
-    spk(data.content.map(c=>c.text||'').join('').substring(0,300));
-  }catch(err){
-    document.getElementById('photo-result-area').innerHTML=`
-      <div style="background:rgba(240,90,106,.08);border:1px solid rgba(240,90,106,.2);border-radius:12px;padding:20px">
-        <div style="font-size:14px;font-weight:700;color:var(--r);margin-bottom:8px">⚠️ Could not connect</div>
-        <div style="font-size:13px;color:var(--t2);line-height:1.7">Could not reach the AI. Please check your internet connection and try again.</div>
-      </div>`;
-  }
-  btn.disabled=false;
-}
-
-// ═══════════════════════════════════════
 let transTimer=null;
 function setTrans(v){document.getElementById('tp-ta').value=v;previewTrans();}
 function clrTrans(){document.getElementById('tp-ta').value='';previewTrans();}
@@ -2626,9 +2543,17 @@ function doTrans(){
     return;
   }
   let sy='',ce='',de='';
+  let prevDigit=false;
   inp.toLowerCase().split('').forEach(c=>{
-    if(c===' '){sy+=' ';ce+='<div style="width:16px"></div>';return;}
-    const d=BR[c];if(!d){sy+=c;return;}
+    if(c===' '){sy+=' ';ce+='<div style="width:16px"></div>';prevDigit=false;return;}
+    const d=BR[c];if(!d){sy+=c;prevDigit=false;return;}
+    const isDigit=!isNaN(c);
+    if(isDigit&&!prevDigit){
+      sy+='⠼';
+      ce+=`<div class="ci">${mkCell([3,4,5,6],'',true)}<div class="ci-l">#</div></div>`;
+      de+=`<div class="det-item"><span class="di-l">#</span><span class="di-s">⠼</span><div class="di-dots">${[3,4,5,6].map(n=>`<div class="di-d">${n}</div>`).join('')}</div><span class="di-h">Number sign — comes before digits</span></div>`;
+    }
+    prevDigit=isDigit;
     sy+=d.sym;
     ce+=`<div class="ci">${mkCell(d.dots,'',true)}<div class="ci-l">${c.toUpperCase()}</div></div>`;
     de+=`<div class="det-item"><span class="di-l">${c.toUpperCase()}</span><span class="di-s">${d.sym}</span><div class="di-dots">${d.dots.map(n=>`<div class="di-d">${n}</div>`).join('')}</div><span class="di-h">${d.hint}</span></div>`;
@@ -2839,8 +2764,17 @@ function checkStreakReminder(){
   }
 }
 
+function updateStreak(){
+  const today=Math.floor(Date.now()/864e5);
+  const last=parseInt(localStorage.getItem('bl_last_day')||'0');
+  if(last===today) return;
+  S.streak=(last===today-1)?S.streak+1:1;
+  localStorage.setItem('bl_last_day',today);
+  svS();
+}
 function markActive(){
   localStorage.setItem('bl_last_active',Date.now());
+  updateStreak();
   const el=document.getElementById('streak-reminder');
   if(el)el.style.display='none';
 }
@@ -2932,7 +2866,7 @@ let cachedRatings = JSON.parse(localStorage.getItem(CACHE_KEY)||'[]');
 async function fetchRatings(){
   try{
     if(!window.fbGetRatings) throw new Error('firebase not ready');
-    cachedRatings = await window.fbGetRatings();
+    cachedRatings = (await window.fbGetRatings()).filter(r=>Number.isInteger(r.rating)&&r.rating>=1&&r.rating<=5);
     localStorage.setItem(CACHE_KEY, JSON.stringify(cachedRatings));
   } catch(e){
     cachedRatings = JSON.parse(localStorage.getItem(CACHE_KEY)||'[]');
@@ -3027,8 +2961,8 @@ function renderLandingRatings(){
       reviewsEl.innerHTML = withText.map(r=>`
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px">
           <div style="font-size:18px;margin-bottom:8px">${'⭐'.repeat(r.rating)}</div>
-          <div style="font-size:14px;color:var(--t2);line-height:1.6;margin-bottom:12px;font-style:italic">"${r.review}"</div>
-          <div style="font-size:12px;font-weight:700;color:var(--t3)">${r.name||'Anonymous'} · ${new Date(r.at).toLocaleDateString('en-GB',{month:'short',year:'numeric'})}</div>
+          <div style="font-size:14px;color:var(--t2);line-height:1.6;margin-bottom:12px;font-style:italic">"${esc(r.review)}"</div>
+          <div style="font-size:12px;font-weight:700;color:var(--t3)">${esc(r.name||'Anonymous')} · ${new Date(r.at).toLocaleDateString('en-GB',{month:'short',year:'numeric'})}</div>
         </div>`).join('');
     } else {
       reviewsEl.style.display = 'none';
@@ -3138,7 +3072,7 @@ const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
     setTimeout(()=>{
       document.querySelectorAll('.pg').forEach(p=>{p.classList.remove('on');p.style.display='none';});
       const app=document.getElementById('pg-app');
-      app.style.display='flex';app.classList.add('on');
+      app.style.display='block';app.classList.add('on');
       showView('dashboard');
       setTimeout(()=>{
         alert('🎉 Welcome to BrailleLearn! Your full access is now active — full access unlocked!');
@@ -3317,5 +3251,25 @@ const BL_CONFIRM_TOKEN='g1_7r9jkU363PWxGyMzNUaRbBWs';
   if(typeof fetchRatings === 'function') fetchRatings();
 </script>
 
+<script>
+// Keyboard / screen-reader access: make clickable divs behave like buttons
+(function(){
+  function enhance(root){
+    root.querySelectorAll('[onclick]').forEach(function(el){
+      if(/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)||el.getAttribute('role'))return;
+      el.setAttribute('role','button');
+      if(!el.hasAttribute('tabindex'))el.setAttribute('tabindex','0');
+    });
+  }
+  document.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'&&e.target.hasAttribute('onclick')){
+      e.preventDefault();e.target.click();
+    }
+  },true);
+  var t=null;
+  new MutationObserver(function(){clearTimeout(t);t=setTimeout(function(){enhance(document.body);},120);}).observe(document.body,{childList:true,subtree:true});
+  enhance(document.body);
+})();
+</script>
 </body>
 </html>
